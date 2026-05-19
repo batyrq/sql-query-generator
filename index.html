@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SQL Query Generator</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f0f0f;
+    --card: #1a1a1a;
+    --border: #2a2a2a;
+    --accent: #6366f1;
+    --accent-hover: #4f52d8;
+    --text: #e4e4e7;
+    --muted: #71717a;
+    --code-bg: #1e1e1e;
+    --kw: #a78bfa;
+    --str: #86efac;
+    --comment: #6b7280;
+    --yellow: #fbbf24;
+    --yellow-bg: #1c1709;
+    --yellow-border: #3d2f09;
+    --red: #f87171;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* Layout */
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 280px;
+    grid-template-rows: auto 1fr;
+    min-height: 100vh;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 0 16px;
+    gap: 0 24px;
+  }
+  header {
+    grid-column: 1 / -1;
+    padding: 24px 0 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+  header h1 {
+    font-size: 1.6rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), #818cf8);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  header p { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+  main { grid-column: 1; padding-bottom: 48px; }
+  aside { grid-column: 2; padding-bottom: 48px; }
+
+  /* Cards */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  /* Form elements */
+  label { display: block; font-size: 0.875rem; color: var(--muted); margin-bottom: 6px; }
+  input, textarea, select {
+    width: 100%;
+    background: #111;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 0.925rem;
+    padding: 10px 14px;
+    outline: none;
+    font-family: inherit;
+    transition: border-color 0.15s;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  textarea { resize: vertical; }
+  select option { background: #1a1a1a; }
+  .field { margin-bottom: 14px; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-size: 0.925rem;
+    font-weight: 600;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-primary:disabled { background: #3a3a5c; cursor: not-allowed; transform: none; }
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { background: #222; color: var(--text); }
+  .btn-sm { padding: 6px 12px; font-size: 0.8rem; }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+
+  /* Code block */
+  .code-wrapper {
+    position: relative;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .code-block {
+    background: var(--code-bg);
+    padding: 16px;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.7;
+    white-space: pre;
+    color: #c9d1d9;
+    border: 1px solid #2d2d2d;
+    max-height: 400px;
+    overflow-y: auto;
+  }
+  .code-block .kw { color: var(--kw); font-weight: 600; }
+  .code-block .str { color: var(--str); }
+  .code-block .cm { color: var(--comment); font-style: italic; }
+  .code-block .num { color: #f9a86c; }
+  .copy-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: #2d2d2d;
+    border: 1px solid #3d3d3d;
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .copy-btn:hover { background: #3d3d3d; color: var(--text); }
+  .copy-btn.copied { color: var(--str); border-color: var(--str); }
+
+  /* Spinner */
+  .spinner-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 48px;
+  }
+  .spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Results fade in */
+  .results {
+    animation: fadeIn 0.35s ease;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Explanation */
+  .explanation-text { color: var(--text); line-height: 1.75; font-size: 0.925rem; }
+
+  /* Breakdown table */
+  .breakdown-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+  .breakdown-table th {
+    text-align: left;
+    padding: 8px 12px;
+    background: #111;
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    border-bottom: 1px solid var(--border);
+  }
+  .breakdown-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .breakdown-table tr:last-child td { border-bottom: none; }
+  .breakdown-table td:first-child {
+    font-family: 'JetBrains Mono', Consolas, monospace;
+    color: var(--kw);
+    font-weight: 600;
+    white-space: nowrap;
+    width: 120px;
+  }
+
+  /* Warning card */
+  .warn-card {
+    background: var(--yellow-bg);
+    border: 1px solid var(--yellow-border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .warn-card-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    color: var(--yellow);
+    font-size: 0.875rem;
+    margin-bottom: 8px;
+  }
+  .warn-card ul { list-style: none; }
+  .warn-card ul li {
+    color: #d4a84b;
+    font-size: 0.875rem;
+    padding: 2px 0;
+  }
+  .warn-card ul li::before { content: "• "; opacity: 0.6; }
+
+  /* Alternatives */
+  .alt-item { margin-bottom: 10px; }
+  .alt-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    background: #111;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.15s;
+  }
+  .alt-toggle:hover { background: #1c1c1c; }
+  .alt-toggle .chevron { transition: transform 0.2s; color: var(--muted); }
+  .alt-toggle.open .chevron { transform: rotate(180deg); }
+  .alt-body { display: none; padding-top: 8px; }
+  .alt-body.open { display: block; }
+
+  /* Performance tips */
+  .tips-list { list-style: none; }
+  .tips-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+  .tips-list li:last-child { border-bottom: none; }
+  .tip-icon { flex-shrink: 0; font-size: 1rem; }
+
+  /* History panel */
+  .history-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .history-empty { color: var(--muted); font-size: 0.85rem; font-style: italic; }
+  .history-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s;
+    border: 1px solid transparent;
+    margin-bottom: 6px;
+  }
+  .history-item:hover { background: #222; border-color: var(--border); }
+  .history-item.active { background: #1e1e3a; border-color: var(--accent); }
+  .history-desc {
+    font-size: 0.85rem;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .history-meta { display: flex; align-items: center; gap: 6px; }
+  .dialect-badge {
+    font-size: 0.7rem;
+    background: #1e1e3a;
+    color: #818cf8;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-weight: 600;
+    border: 1px solid #2e2e5a;
+  }
+  .history-time { font-size: 0.7rem; color: var(--muted); }
+  .history-clear {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 0.75rem;
+    cursor: pointer;
+    padding: 0;
+    margin-top: 8px;
+  }
+  .history-clear:hover { color: var(--red); }
+
+  /* Mobile history below */
+  .history-mobile { display: none; }
+
+  /* Error */
+  .error-card {
+    background: #1c0d0d;
+    border: 1px solid #5c1a1a;
+    border-radius: 8px;
+    padding: 14px 16px;
+    color: var(--red);
+    font-size: 0.9rem;
+  }
+
+  /* Utility */
+  .hidden { display: none !important; }
+  .section-gap { margin-top: 8px; }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .layout {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto auto auto;
+    }
+    header { grid-column: 1; }
+    main { grid-column: 1; }
+    aside { grid-column: 1; display: none; }
+    .history-mobile { display: block; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <header>
+    <h1>SQL Query Generator</h1>
+    <p>Describe what you need in plain language — get a ready-to-use SQL query instantly</p>
+  </header>
+
+  <main>
+    <!-- Input Form -->
+    <div id="inputSection">
+      <div class="card">
+        <div class="card-title">Configuration</div>
+        <div class="field">
+          <label for="apiKey">Groq API Key</label>
+          <input type="password" id="apiKey" placeholder="gsk_..." autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="dialect">SQL Dialect</label>
+          <select id="dialect">
+            <option value="PostgreSQL">PostgreSQL</option>
+            <option value="MySQL">MySQL</option>
+            <option value="SQLite">SQLite</option>
+            <option value="MS SQL Server">MS SQL Server</option>
+            <option value="Oracle">Oracle</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Query Description</div>
+        <div class="field">
+          <label for="description">Describe your query in any language</label>
+          <textarea id="description" rows="4" placeholder="Найди всех пользователей, которые зарегистрировались в 2024 году и сделали больше 3 заказов"></textarea>
+        </div>
+        <div class="field">
+          <label for="schema">Schema context <span style="color:var(--muted);font-weight:400">(optional)</span></label>
+          <textarea id="schema" rows="3" placeholder="users(id, name, email, created_at), orders(id, user_id, total, created_at) — необязательно"></textarea>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="generateBtn" onclick="generate()">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            Generate SQL
+          </button>
+          <span style="color:var(--muted);font-size:0.8rem;align-self:center">Ctrl+Enter</span>
+        </div>
+      </div>
+
+      <!-- Mobile history -->
+      <div class="history-mobile card" id="historyMobile">
+        <div class="history-title">Recent Queries</div>
+        <div id="historyListMobile"></div>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div id="loadingSection" class="hidden">
+      <div class="card">
+        <div class="spinner-wrap">
+          <div class="spinner"></div>
+          <span style="color:var(--muted);font-size:0.9rem">Generating SQL query...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Error -->
+    <div id="errorSection" class="hidden">
+      <div class="error-card" id="errorMsg"></div>
+      <div class="btn-row section-gap">
+        <button class="btn btn-ghost" onclick="reset()">Try again</button>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div id="resultsSection" class="hidden results">
+      <div class="card">
+        <div class="card-title">Generated SQL Query</div>
+        <div class="code-wrapper">
+          <pre class="code-block" id="sqlOutput"></pre>
+          <button class="copy-btn" id="copyBtn" onclick="copySQL()">Copy</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Explanation</div>
+        <div class="explanation-text" id="explanationOutput"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Clause Breakdown</div>
+        <table class="breakdown-table">
+          <thead><tr><th>Clause</th><th>Description</th></tr></thead>
+          <tbody id="breakdownOutput"></tbody>
+        </table>
+      </div>
+
+      <div id="assumptionsSection" class="hidden">
+        <div class="warn-card" style="margin-bottom:16px">
+          <div class="warn-card-title">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            Assumptions Made
+          </div>
+          <ul id="assumptionsOutput"></ul>
+        </div>
+      </div>
+
+      <div id="alternativesSection" class="hidden card">
+        <div class="card-title">Alternative Approaches</div>
+        <div id="alternativesOutput"></div>
+      </div>
+
+      <div id="tipsSection" class="hidden card">
+        <div class="card-title">⚡ Performance Tips</div>
+        <ul class="tips-list" id="tipsOutput"></ul>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="reset()">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+          Generate Another
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Desktop History Sidebar -->
+  <aside>
+    <div class="card" style="position:sticky;top:24px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div class="history-title" style="margin-bottom:0">Recent Queries</div>
+        <button class="history-clear" onclick="clearHistory()">Clear all</button>
+      </div>
+      <div id="historyListDesktop"></div>
+    </div>
+  </aside>
+</div>
+
+<script>
+const HISTORY_KEY = 'sqlgen_history';
+const API_KEY_KEY = 'sqlgen_apikey';
+const DIALECT_KEY = 'sqlgen_dialect';
+const MAX_HISTORY = 5;
+
+let currentResult = null;
+let activeHistoryIndex = -1;
+
+// Persist API key and dialect
+const apiKeyEl = document.getElementById('apiKey');
+const dialectEl = document.getElementById('dialect');
+const descEl = document.getElementById('description');
+const schemaEl = document.getElementById('schema');
+
+function init() {
+  const savedKey = localStorage.getItem(API_KEY_KEY);
+  if (savedKey) apiKeyEl.value = savedKey;
+  const savedDialect = localStorage.getItem(DIALECT_KEY);
+  if (savedDialect) dialectEl.value = savedDialect;
+
+  apiKeyEl.addEventListener('input', () => localStorage.setItem(API_KEY_KEY, apiKeyEl.value));
+  dialectEl.addEventListener('change', () => localStorage.setItem(DIALECT_KEY, dialectEl.value));
+
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      generate();
+    }
+  });
+
+  renderHistory();
+}
+
+function getHistory() {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch { return []; }
+}
+
+function saveHistory(item) {
+  const hist = getHistory();
+  hist.unshift(item);
+  if (hist.length > MAX_HISTORY) hist.length = MAX_HISTORY;
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(hist));
+  renderHistory();
+}
+
+function clearHistory() {
+  localStorage.removeItem(HISTORY_KEY);
+  activeHistoryIndex = -1;
+  renderHistory();
+}
+
+function renderHistory() {
+  const hist = getHistory();
+  ['historyListDesktop', 'historyListMobile'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (hist.length === 0) {
+      el.innerHTML = '<div class="history-empty">No queries yet</div>';
+      return;
+    }
+    el.innerHTML = hist.map((item, i) => `
+      <div class="history-item ${i === activeHistoryIndex ? 'active' : ''}" onclick="restoreHistory(${i})">
+        <div class="history-desc">${escHtml(item.description.substring(0, 40))}${item.description.length > 40 ? '…' : ''}</div>
+        <div class="history-meta">
+          <span class="dialect-badge">${escHtml(item.dialect)}</span>
+          <span class="history-time">${item.time}</span>
+        </div>
+      </div>
+    `).join('');
+  });
+}
+
+function restoreHistory(index) {
+  const hist = getHistory();
+  if (!hist[index]) return;
+  const item = hist[index];
+  activeHistoryIndex = index;
+  descEl.value = item.description;
+  schemaEl.value = item.schema || '';
+  dialectEl.value = item.dialect;
+  renderHistory();
+  showResults(item.result);
+  showResultsSection();
+}
+
+async function generate() {
+  const apiKey = apiKeyEl.value.trim();
+  const description = descEl.value.trim();
+  const schema = schemaEl.value.trim();
+  const dialect = dialectEl.value;
+
+  if (!apiKey) { showError('Please enter your Groq API key.'); return; }
+  if (!description) { showError('Please describe the query you want to generate.'); return; }
+
+  showLoading();
+
+  const systemPrompt = `You are an expert SQL developer. The user will describe a database query in natural language.
+Your task: generate a ${dialect} SQL query and return ONLY a valid JSON object — no markdown, no backticks, no extra text.
+
+The JSON must have this exact structure:
+{
+  "query": "<the generated SQL query, properly formatted with newlines and indentation>",
+  "explanation": "<step-by-step explanation in the SAME language the user used>",
+  "breakdown": [
+    {"clause": "<SQL clause name e.g. SELECT>", "description": "<what this part does, in the same language as the user>"}
+  ],
+  "assumptions": ["<assumption 1 if no schema provided>"],
+  "alternatives": [
+    {"label": "<alternative approach name>", "query": "<alternative SQL query>"}
+  ],
+  "performance_tips": ["<tip 1>", "<tip 2>"]
+}
+
+Rules:
+- Generate valid ${dialect} syntax
+- The explanation and breakdown descriptions must be in the same language the user wrote their description in
+- If schema is provided, use the exact table/column names
+- If no schema, make reasonable assumptions and list them in "assumptions"
+- Always provide at least 1 alternative if possible
+- Always provide at least 2 performance tips
+- Return ONLY the JSON object, nothing else`;
+
+  const userContent = schema
+    ? `Schema:\n${schema}\n\nQuery description: ${description}`
+    : `Query description: ${description}`;
+
+  try {
+    const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userContent }
+        ],
+        temperature: 0.2,
+        max_tokens: 2048
+      })
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.error?.message || `API error ${resp.status}`);
+    }
+
+    const data = await resp.json();
+    const raw = data.choices?.[0]?.message?.content?.trim();
+    if (!raw) throw new Error('Empty response from API');
+
+    let result;
+    try {
+      // Strip markdown fences if the model added them anyway
+      const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '');
+      result = JSON.parse(cleaned);
+    } catch {
+      throw new Error('Failed to parse JSON response. The model returned unexpected content.');
+    }
+
+    activeHistoryIndex = -1;
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    saveHistory({ description, schema, dialect, result, time: timeStr });
+    activeHistoryIndex = 0;
+    renderHistory();
+
+    showResults(result);
+    showResultsSection();
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+function showResults(result) {
+  currentResult = result;
+
+  // SQL with syntax highlighting
+  const sqlEl = document.getElementById('sqlOutput');
+  sqlEl.innerHTML = highlightSQL(result.query || '');
+
+  // Explanation
+  document.getElementById('explanationOutput').textContent = result.explanation || '';
+
+  // Breakdown
+  const tbody = document.getElementById('breakdownOutput');
+  tbody.innerHTML = (result.breakdown || []).map(b =>
+    `<tr><td>${escHtml(b.clause)}</td><td>${escHtml(b.description)}</td></tr>`
+  ).join('');
+
+  // Assumptions
+  const assumptions = (result.assumptions || []).filter(a => a && a.trim());
+  const assumSec = document.getElementById('assumptionsSection');
+  if (assumptions.length > 0) {
+    document.getElementById('assumptionsOutput').innerHTML =
+      assumptions.map(a => `<li>${escHtml(a)}</li>`).join('');
+    assumSec.classList.remove('hidden');
+  } else {
+    assumSec.classList.add('hidden');
+  }
+
+  // Alternatives
+  const alts = result.alternatives || [];
+  const altSec = document.getElementById('alternativesSection');
+  const altOut = document.getElementById('alternativesOutput');
+  if (alts.length > 0) {
+    altOut.innerHTML = alts.map((alt, i) => `
+      <div class="alt-item">
+        <button class="alt-toggle" id="altToggle${i}" onclick="toggleAlt(${i})">
+          <span>${escHtml(alt.label)}</span>
+          <span class="chevron">▾</span>
+        </button>
+        <div class="alt-body" id="altBody${i}">
+          <div class="code-wrapper">
+            <pre class="code-block">${highlightSQL(alt.query || '')}</pre>
+            <button class="copy-btn" onclick="copyText(${JSON.stringify(alt.query || '')}, this)">Copy</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+    altSec.classList.remove('hidden');
+  } else {
+    altSec.classList.add('hidden');
+  }
+
+  // Tips
+  const tips = result.performance_tips || [];
+  const tipsSec = document.getElementById('tipsSection');
+  if (tips.length > 0) {
+    document.getElementById('tipsOutput').innerHTML =
+      tips.map(t => `<li><span class="tip-icon">⚡</span><span>${escHtml(t)}</span></li>`).join('');
+    tipsSec.classList.remove('hidden');
+  } else {
+    tipsSec.classList.add('hidden');
+  }
+}
+
+function toggleAlt(i) {
+  const btn = document.getElementById(`altToggle${i}`);
+  const body = document.getElementById(`altBody${i}`);
+  btn.classList.toggle('open');
+  body.classList.toggle('open');
+}
+
+function showLoading() {
+  document.getElementById('inputSection').classList.add('hidden');
+  document.getElementById('loadingSection').classList.remove('hidden');
+  document.getElementById('errorSection').classList.add('hidden');
+  document.getElementById('resultsSection').classList.add('hidden');
+}
+
+function showResultsSection() {
+  document.getElementById('inputSection').classList.add('hidden');
+  document.getElementById('loadingSection').classList.add('hidden');
+  document.getElementById('errorSection').classList.add('hidden');
+  document.getElementById('resultsSection').classList.remove('hidden');
+}
+
+function showError(msg) {
+  document.getElementById('inputSection').classList.remove('hidden');
+  document.getElementById('loadingSection').classList.add('hidden');
+  document.getElementById('errorSection').classList.remove('hidden');
+  document.getElementById('resultsSection').classList.add('hidden');
+  document.getElementById('errorMsg').textContent = msg;
+}
+
+function reset() {
+  document.getElementById('inputSection').classList.remove('hidden');
+  document.getElementById('loadingSection').classList.add('hidden');
+  document.getElementById('errorSection').classList.add('hidden');
+  document.getElementById('resultsSection').classList.add('hidden');
+  descEl.value = '';
+  schemaEl.value = '';
+  activeHistoryIndex = -1;
+  renderHistory();
+  descEl.focus();
+}
+
+function copySQL() {
+  if (!currentResult) return;
+  copyText(currentResult.query, document.getElementById('copyBtn'));
+}
+
+function copyText(text, btn) {
+  navigator.clipboard.writeText(text).then(() => {
+    const orig = btn.textContent;
+    btn.textContent = 'Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = orig;
+      btn.classList.remove('copied');
+    }, 2000);
+  }).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+  });
+}
+
+// SQL syntax highlighting
+const SQL_KW = new Set([
+  'SELECT','FROM','WHERE','AND','OR','NOT','IN','IS','NULL','JOIN','LEFT','RIGHT','INNER',
+  'OUTER','FULL','CROSS','ON','GROUP','BY','ORDER','HAVING','LIMIT','OFFSET','DISTINCT',
+  'AS','WITH','UNION','ALL','INTERSECT','EXCEPT','INSERT','INTO','VALUES','UPDATE','SET',
+  'DELETE','CREATE','TABLE','DROP','ALTER','ADD','COLUMN','PRIMARY','KEY','FOREIGN',
+  'REFERENCES','INDEX','VIEW','EXISTS','CASE','WHEN','THEN','ELSE','END','BETWEEN',
+  'LIKE','ILIKE','SIMILAR','ASC','DESC','NULLS','FIRST','LAST','RECURSIVE','CTE',
+  'RETURNING','COALESCE','NULLIF','GREATEST','LEAST','CAST','EXTRACT','DATE','TIME',
+  'TIMESTAMP','INTERVAL','COUNT','SUM','AVG','MIN','MAX','ROW_NUMBER','RANK',
+  'DENSE_RANK','LAG','LEAD','OVER','PARTITION','ROWS','RANGE','UNBOUNDED','PRECEDING',
+  'FOLLOWING','CURRENT','ROW','FETCH','NEXT','ONLY','TOP','ROWNUM','CONNECT','LEVEL',
+  'PRIOR','START','NOCYCLE','SIBLINGS','ANY','SOME','UNIQUE','CONSTRAINT','DEFAULT',
+  'NOT','NULL','CHECK','TRIGGER','PROCEDURE','FUNCTION','BEGIN','COMMIT','ROLLBACK',
+  'TRANSACTION','GRANT','REVOKE','TO','FROM','PUBLIC','TRUNCATE','EXPLAIN','ANALYZE',
+  'VERBOSE','BUFFERS','FORMAT','JSON','TEXT','LATERAL','TABLESAMPLE','SYSTEM'
+]);
+
+function highlightSQL(sql) {
+  const tokens = [];
+  let i = 0;
+  while (i < sql.length) {
+    // Line comment
+    if (sql[i] === '-' && sql[i+1] === '-') {
+      let j = i;
+      while (j < sql.length && sql[j] !== '\n') j++;
+      tokens.push(`<span class="cm">${escHtml(sql.slice(i, j))}</span>`);
+      i = j;
+      continue;
+    }
+    // Block comment
+    if (sql[i] === '/' && sql[i+1] === '*') {
+      let j = i + 2;
+      while (j < sql.length - 1 && !(sql[j] === '*' && sql[j+1] === '/')) j++;
+      j += 2;
+      tokens.push(`<span class="cm">${escHtml(sql.slice(i, j))}</span>`);
+      i = j;
+      continue;
+    }
+    // String literal (single quote)
+    if (sql[i] === "'") {
+      let j = i + 1;
+      while (j < sql.length) {
+        if (sql[j] === "'" && sql[j+1] === "'") { j += 2; continue; }
+        if (sql[j] === "'") { j++; break; }
+        j++;
+      }
+      tokens.push(`<span class="str">${escHtml(sql.slice(i, j))}</span>`);
+      i = j;
+      continue;
+    }
+    // Number
+    if (/\d/.test(sql[i]) && (i === 0 || /\W/.test(sql[i-1]))) {
+      let j = i;
+      while (j < sql.length && /[\d.]/.test(sql[j])) j++;
+      tokens.push(`<span class="num">${escHtml(sql.slice(i, j))}</span>`);
+      i = j;
+      continue;
+    }
+    // Identifier / keyword
+    if (/[a-zA-Z_]/.test(sql[i])) {
+      let j = i;
+      while (j < sql.length && /[\w]/.test(sql[j])) j++;
+      const word = sql.slice(i, j);
+      if (SQL_KW.has(word.toUpperCase())) {
+        tokens.push(`<span class="kw">${escHtml(word)}</span>`);
+      } else {
+        tokens.push(escHtml(word));
+      }
+      i = j;
+      continue;
+    }
+    // Everything else (operators, punctuation, whitespace)
+    tokens.push(escHtml(sql[i]));
+    i++;
+  }
+  return tokens.join('');
+}
+
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+init();
+</script>
+</body>
+</html>
